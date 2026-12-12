@@ -1,0 +1,113 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-py"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int         @id @default(autoincrement())
+  email         String      @unique
+  password_hash String
+  role          String
+  student_id    String?
+  name          String?
+  department_id Int?
+  created_at    DateTime    @default(now())
+  
+  department            Department?      @relation("UserDepartment", fields: [department_id], references: [id])
+  assigned_complaints   Complaint[]      @relation("AssignedStaff")
+  responses             Response[]
+  status_changes        StatusHistory[]  @relation("ChangedBy")
+  student_complaints     Complaint[]      @relation("Student")
+  sessions              Session[]
+}
+
+model Department {
+  id         Int         @id @default(autoincrement())
+  name       String      @unique
+  
+  users      User[]      @relation("UserDepartment")
+  complaints Complaint[]
+}
+
+model Category {
+  id          Int             @id @default(autoincrement())
+  name        String          @unique
+  
+  keywords    CategoryKeyword[]
+  category_complaints     Complaint[] @relation("Category")
+  suggested_complaints     Complaint[] @relation("SuggestedCategory")
+}
+
+model CategoryKeyword {
+  id         Int      @id @default(autoincrement())
+  category_id Int
+  keyword    String
+  
+  category   Category @relation(fields: [category_id], references: [id])
+  
+  @@unique([category_id, keyword])
+}
+
+model Complaint {
+  id                   Int             @id @default(autoincrement())
+  reference_number     String          @unique
+  student_id           Int
+  department_id        Int?
+  category_id          Int?
+  suggested_category_id Int?
+  type                 String
+  subject              String
+  description          String
+  status               String          @default("Submitted")
+  assigned_staff_id    Int?
+  created_at           DateTime        @default(now())
+  resolved_at          DateTime?
+  
+  student              User             @relation("Student", fields: [student_id], references: [id])
+  department           Department?      @relation(fields: [department_id], references: [id])
+  category             Category?        @relation("Category", fields: [category_id], references: [id])
+  suggested_category   Category?        @relation("SuggestedCategory", fields: [suggested_category_id], references: [id])
+  assigned_staff       User?            @relation("AssignedStaff", fields: [assigned_staff_id], references: [id])
+  responses            Response[]
+  status_history       StatusHistory[]
+}
+
+model Response {
+  id           Int      @id @default(autoincrement())
+  complaint_id Int
+  staff_id     Int
+  message      String
+  created_at   DateTime @default(now())
+  
+  complaint    Complaint @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
+  staff        User      @relation(fields: [staff_id], references: [id])
+}
+
+model StatusHistory {
+  id          Int      @id @default(autoincrement())
+  complaint_id Int
+  old_status  String?
+  new_status  String
+  changed_by  Int
+  changed_at  DateTime @default(now())
+  
+  complaint   Complaint @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
+  changed_by_user User @relation("ChangedBy", fields: [changed_by], references: [id])
+}
+
+model Session {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  token      String   @unique
+  created_at DateTime @default(now())
+  expires_at DateTime
+  
+  user       User     @relation(fields: [user_id], references: [id])
+}
